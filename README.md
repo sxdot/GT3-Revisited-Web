@@ -53,6 +53,39 @@ audio after a click or key press, and gamepad buttons don't count.
 A full build takes a few minutes. After that, changing GT3R's own source only recompiles the
 files you touched and relinks. Changing compiler flags rebuilds everything.
 
+## Hosting it on a server
+
+`web/hosted/index.html` is a version of the page for putting online. Each visitor picks **their
+own** GT3 ISO with a file picker, and the game reads it in their browser through a `blob:` URL.
+The ISO is never uploaded, and the server holds no game data, only the page and the build.
+
+Put these three files in one folder on your server:
+
+```
+web/hosted/index.html
+build-web/gt3r.js
+build-web/gt3r.wasm
+```
+
+The page must be served over **HTTPS** with the two cross-origin isolation headers, or the
+game's threads can't start. It loads `gt3r.js` relative to itself, so it also works under a
+sub-path. An example [Caddy](https://caddyserver.com/) site that serves it at `/gt3/`:
+
+```
+example.com {
+	redir /gt3 /gt3/ 308
+	handle_path /gt3/* {
+		root * /srv/gt3web
+		header Cross-Origin-Opener-Policy same-origin
+		header Cross-Origin-Embedder-Policy require-corp
+		file_server
+	}
+}
+```
+
+To upgrade a hosted copy, rebuild and replace `gt3r.js` and `gt3r.wasm` (always both at the same time).
+Players' saves are kept in their own browser and survive upgrades.
+
 ## Page options
 
 Add these to the URL as query parameters:
@@ -73,6 +106,7 @@ Options can be combined, for example `?mute=1&gldebug=1`.
 | --- | --- |
 | `web/index.html` | The page: canvas, Emscripten `Module` setup, launch arguments, persistent storage. |
 | `web/serve.py` | Local server: the page, the build output, and the disc image at `/disc.iso`. |
+| `web/hosted/index.html` | The page for hosting online: each visitor picks their own ISO (see [Hosting it on a server](#hosting-it-on-a-server)). |
 | `src/base/web_file.cpp` | Reads a disc image over HTTP in the web build. |
 | `CMakeLists.txt` (`if(EMSCRIPTEN)`) | Link options for the browser build. |
 
