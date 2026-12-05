@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/runs%20on-WebAssembly%20%7C%20WebGL2-1f5fbf?style=flat-square&labelColor=555" alt="WebAssembly | WebGL2">
   <img src="https://img.shields.io/badge/browser-Chrome%20%7C%20Chromium%20%7C%20Edge-1f5fbf?style=flat-square&labelColor=555" alt="browser: Chromium-based">
   <img src="https://img.shields.io/badge/license-MIT-1f5fbf?style=flat-square&labelColor=555" alt="license MIT">
-  <a href="https://github.com/matt-pulsipher/GT3-revisited"><img src="https://img.shields.io/badge/based%20on-GT3%20Revisited-c0182f?style=flat-square&labelColor=1a1f36" alt="based on GT3 Revisited"></a>
+  <a href="https://github.com/matt-pulsipher/GT3-revisited/releases/tag/v0.9.4"><img src="https://img.shields.io/badge/based%20on-GT3%20Revisited%20v0.9.4-c0182f?style=flat-square&labelColor=1a1f36" alt="based on GT3 Revisited v0.9.4"></a>
 </p>
 
 <p align="center">
@@ -89,7 +89,16 @@ never loaded whole. All of GT3R's disc access goes through `File::read_at` (`src
 In the web build, a disc path that is a URL (`http://…`) is read with HTTP **Range** requests
 (`src/base/web_file.cpp`):
 
-- A `HEAD` request gets the size when the disc is opened.
+The disc can be given two ways:
+
+- **A local file the player picks** (a `blob:` URL from a file input). It never leaves their
+  device, so a page hosted on a server can let visitors play with their own ISO. Blob URLs
+  don't support `HEAD`, so the size comes from the `Content-Range` of a one-byte range read.
+- **A URL served over HTTP**, like `web/serve.py`'s `/disc.iso`. A `HEAD` request gets the size.
+
+In both cases:
+
+
 - Reads are done in 1 MiB blocks with synchronous `XMLHttpRequest`, because `read_at` is a blocking
   API. That's acceptable here because the server is local.
 - The last 64 blocks (64 MiB) are cached. Music, movies and game data stream from different parts of the

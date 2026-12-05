@@ -1,4 +1,5 @@
-// Web build only: reading a disc image from the local web server with HTTP Range requests.
+// Web build only: reading a disc image by URL with byte-range requests: a local file the player
+// picked (blob: URL) or one served over HTTP by web/serve.py.
 // The ISO is far bigger than WebAssembly memory, so it is read on demand in 1 MiB blocks.
 // Requests are synchronous XHR: File::read_at is a blocking API, and the server is local.
 #if defined(__EMSCRIPTEN__)
@@ -12,8 +13,22 @@
 // clang-format off
 EM_JS(double, gt3r_web_head, (const char* url), {
     try {
+        const path = UTF8ToString(url);
         const x = new XMLHttpRequest();
-        x.open('HEAD', UTF8ToString(url), false);
+        if (path.startsWith('blob:')) {
+            // A local file the player picked: blob URLs only support GET, and a one-byte range
+            // reports the full size in Content-Range.
+            x.open('GET', path, false);
+            x.setRequestHeader('Range', 'bytes=0-0');
+            x.overrideMimeType('text/plain; charset=x-user-defined');
+            x.send();
+            if (x.status !== 206 || x.responseText.length !== 1) return -1;
+            const m = /^bytes 0-0[/]([0-9]+)$/.exec(x.getResponseHeader('Content-Range') || '');
+            const size = m ? Number(m[1]) : -1;
+            return Number.isSafeInteger(size) && size > 0 ? size : -1;
+        }
+        // A disc served over HTTP (web/serve.py).
+        x.open('HEAD', path, false);
         x.send();
         if (x.status !== 200) return -1;
         return Number(x.getResponseHeader('Content-Length'));
@@ -30,9 +45,12 @@ EM_JS(int, gt3r_web_range, (const char* url, double off, int len, unsigned char*
         // can't be set on the main thread).
         x.overrideMimeType('text/plain; charset=x-user-defined');
         x.send();
-        if (x.status !== 206 && x.status !== 200) return -1;
+        // 206: the range asked for. 200: a server that ignored the range sent the whole file,
+        // which is only the right bytes when reading from the start.
+        if (x.status !== 206 && !(x.status === 200 && off === 0)) return -1;
         const s = x.responseText;
-        const n = Math.min(s.length, len);
+        if (s.length < len) return -1;
+        const n = len;
         for (let i = 0; i < n; i++) HEAPU8[out + i] = s.charCodeAt(i) & 0xff;
         return n;
     } catch (e) { return -1; }

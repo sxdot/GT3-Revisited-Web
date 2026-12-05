@@ -32,7 +32,7 @@ private:
     File(SDL_IOStream* io, std::string path, u64 size);
     SDL_IOStream* io_;
 #if defined(__EMSCRIPTEN__)
-    // Web build: a disc given as a URL is read with HTTP Range requests (base/web_file.cpp).
+    // Web build: a disc given as a URL (blob: or http:) is read in byte ranges (base/web_file.cpp).
     bool web_ = false;
     void web_read(u64 offset, u8* out, size_t len);
     struct WebBlock {
