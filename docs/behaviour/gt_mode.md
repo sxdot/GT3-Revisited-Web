@@ -462,6 +462,16 @@ disc there are 151 dealer cars. 124 of them can be bought (no not-for-sale flag)
 not-for-sale flag (car +0xF0 bit 0) is set shows "----" as its price, both on the
 dealer's list and on the dealer's car page.
 
+**Opel and Vauxhall.** The PAL disc has an Opel dealer (Germany) and a Vauxhall dealer (UK)
+with the same three cars: the Speedster / VX220, the Astra Touring Car and the Calibra Touring
+Car, each with its own model, badges and decals. The original shows only the Vauxhall dealer in
+British English and only the Opel dealer in the other languages. Ours shows both in every
+European language, and the world map's maker lines name both (issue 633). The disc's
+French, German, Italian and Spanish layouts hold the TVR icon in the unused Vauxhall button's
+place, so that button borrows its icon from the British English layout. Race opponents,
+arcade car lists, prize cars and licence S-1 still follow the language, as in the original.
+The North American disc has no Vauxhall cars and shows only Opel.
+
 **Paint.** On a dealer car page, Up / Down picks a paint from the car's model list in
 `carcolor.db`. The index resets to 0 whenever the focused car changes, and the car is
 bought in the chosen paint, clamped to the list. Paint names come from
@@ -523,15 +533,16 @@ event-record bytes (`docs/formats/database.md`, table 32). Each rule fails on it
 | Aspiration | +0x1F5: 1 NA only, 2 turbo only | its fitted turbine kit makes it turbo (record +0x11 ≠ 0) when NA is asked, or NA when turbo is asked |
 | Car class | +0x1F4: 1 race car, 2 tuned, 3 production | 1: a production car (category 0); 2: not tuned; 3: a race / rally car, or tuned |
 
-A car is **tuned** when any fitted part (the wheel slot aside) differs from its stock
-part, or when one of these parts is above its kind's first stage: brakes, brake
+A car is **tuned** when any fitted part (the tires and the wheel slot aside) differs from
+its stock part, or when one of these parts is above its kind's first stage: brakes, brake
 controller, drivetrain, transmission, suspension, LSD, weight reduction, racing
 modification, port polish, engine balance, displacement, computer, NA tune, turbo,
 flywheel, clutch, muffler, ASM and TCS; the driveshaft too unless the drivetrain is FF,
 MR or RR, and the intercooler only with a turbo. A missing part counts as the first
 stage. So a tuner car (Spoon, Mugen, Mines, Nismo R-tune...) is tuned as it comes.
-Settings never count: a stock car with changed settings is still a normal car
-(`gtmode_disc_normal_car_rule`).
+Settings and tires never count: a stock car with changed settings, or on sports or
+racing tires, is still a normal car (`gtmode_disc_normal_car_rule`; the tires checked
+for issue 620 in PCSX2 on the NTSC-U v1.10 disc and in that disc's code).
 
 `GtMode::can_enter` turns the result into one popup:
 

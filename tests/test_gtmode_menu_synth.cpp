@@ -7,6 +7,7 @@
 #include "gtmode_synth.h"
 
 #include "game/gt_mode_menu.h"
+#include "game/gt_parts.h"
 #include "game/gt_save.h"
 #include "game/gt_setting.h"
 #include "game/prize_count_up.h"
@@ -254,6 +255,24 @@ TEST(gtmode_synth_world_loads) {
     CHECK(d.prize_prefix == "Prize");
 }
 
+// Public issue 620: GT3's tuned test never counts the tires. A stock car on other tires is still
+// a normal car; any other part off the stock one still makes it tuned.
+TEST(gtmode_synth_tires_never_tuned) {
+    World world;
+    auto data = std::make_shared<game::GtData>();
+    CHECK(data->load(world.read));
+    const data::Car* coupe = data->db.car(w::kCoupe);
+    CHECK(coupe != nullptr);
+    if (!coupe) return;
+    std::array<u64, 27> parts = coupe->parts;
+    CHECK(!game::GtMode::tuned(data->db, w::kCoupe, parts));
+    parts[size_t(game::part_slot(int(data::TableId::FrontTire)))] = 0x1234;
+    parts[size_t(game::part_slot(int(data::TableId::RearTire)))] = 0x5678;
+    CHECK(!game::GtMode::tuned(data->db, w::kCoupe, parts));
+    parts[size_t(game::part_slot(int(data::TableId::Muffler)))] = 0x9ABC;
+    CHECK(game::GtMode::tuned(data->db, w::kCoupe, parts));
+}
+
 // The game config's sums come from the disc: a game config without one of them is refused (the
 // program has no fallback), whatever the others hold; in Japanese they are x100.
 TEST(gtmode_synth_game_config_sums) {
@@ -282,10 +301,11 @@ TEST(gtmode_synth_game_config_sums) {
     CHECK(jp.prize_prefix == "\xBE\xDE\xB6\xE2"); // the Japanese pool of the realtime text
 }
 
-// The dealer region pages leave out the Opel button in British English, the Vauxhall one in
-// the other languages (docs/dev/GT_MODE.md "Language"); other pages list every item.
+// The dealer region pages list both the Opel and the Vauxhall button in the European languages
+// (issue 633) and leave out Vauxhall in US English (docs/dev/GT_MODE.md "Language"); other
+// pages list every item.
 TEST(gtmode_synth_dealer_buttons_by_language) {
-    for (const char* lang : {"US", "BR"}) {
+    for (const char* lang : {"US", "BR", "GR"}) {
         World world;
         FileReader read = [&world, lang](const std::string& p) -> std::optional<Bytes> {
             if (p == Vfs::kLanguageFile) return Bytes(lang, lang + 2);
@@ -296,8 +316,8 @@ TEST(gtmode_synth_dealer_buttons_by_language) {
         const GtModeHooks& h = gt_mode_hooks();
         menu::MblItem opel, vauxhall;
         opel.name = "opel", vauxhall.name = "vauxhall";
-        const bool br = std::string(lang) == "BR";
-        CHECK(h.listed("cd/cd_ger", opel) == !br && h.listed("cd/cd_eng", vauxhall) == br);
+        const bool europe = std::string(lang) != "US";
+        CHECK(h.listed("cd/cd_ger", opel) && h.listed("cd/cd_eng", vauxhall) == europe);
         CHECK(h.listed("hm/hm", opel) && h.listed("hm/hm", vauxhall));
     }
 }
@@ -2386,8 +2406,38 @@ TEST(gtmode_synth_arcade_single_race) {
     CHECK(f.car_paint() == 1 && text_named(f, "color_name") == "Ember Red");
     press(f, MenuKey::Down);
     CHECK(f.car_paint() == 1);
+    // GT3's Blur2D only while a step is open.
+    auto blur_draw = [&](size_t* at = nullptr) -> const menu::ElementDraw* {
+        const std::vector<menu::ElementDraw> list = f.draw_list();
+        static menu::ElementDraw found;
+        for (size_t i = 0; i < list.size(); ++i)
+            if (list[i].kind == menu::ElementDraw::Kind::Blur) {
+                if (at) *at = i;
+                found = list[i];
+                return &found;
+            }
+        return nullptr;
+    };
+    CHECK(blur_draw() == nullptr);
     press(f, MenuKey::Confirm); // AUTOMATIC / MANUAL
     CHECK(f.carousel()->step == 2);
+    for (int i = 0; i < 40; ++i) f.tick(0); // the radius grows 0 -> 2 over 30 frames
+    {
+        // At the car's depth + 0.5: after the 3D car, before the step buttons (menus §9.2).
+        size_t at = 0;
+        const menu::ElementDraw* b = blur_draw(&at);
+        CHECK(b && b->level == 2.0f);
+        const std::vector<menu::ElementDraw> list = f.draw_list();
+        const std::vector<menu::ElementDraw> car = draws_named(f, "car");
+        CHECK(b && car.size() == 1 && b->z == car[0].z + 0.5f);
+        bool car_before = false, buttons_after = false;
+        for (size_t i = 0; i < list.size(); ++i) {
+            const std::string name = list[i].element ? list[i].element->name : "";
+            if (i < at && name == "car") car_before = true;
+            if (i > at && (name == "auto_yes" || name == "manu_no")) buttons_after = true;
+        }
+        CHECK(car_before && buttons_after);
+    }
     press(f, MenuKey::Right);
     press(f, MenuKey::Confirm); // RACING / DRIFT
     CHECK(f.carousel()->step == 3);

@@ -2,7 +2,6 @@
 
 This is the README of the upstream project, [matt-pulsipher/GT3-revisited](https://github.com/matt-pulsipher/GT3-revisited), kept for reference. Links in it point to the upstream project's files, so some are relative to the repository root.
 
-
 An open-source reimplementation of the *Gran Turismo 3 A-Spec* engine for
 modern platforms: **Windows, macOS, Linux, Android, iOS, Meta Quest and PC VR**.
 
@@ -220,7 +219,7 @@ game:
 | Event creator | make your own GT Mode events (docs/MODDING.md "Adding events") |
 | Time trial | any car on any course; saved replays |
 | Movie theater | the game's movies |
-| Car database | specs, torque curves, upgrades and events |
+| Car database | specs, torque curves, upgrades and events; export cars as mods, sell a car's stock wheels at the wheel shop |
 | Save editor | change a GT Mode save (below) |
 | Discs... | your disc library: switch discs, or add one |
 | Developer options | asset browser, viewers and test screens for working on the project |
@@ -246,6 +245,14 @@ If a `portable.ini` file sits next to the executable (on macOS, next to
 `gt3r.app`), all user data is kept beside it instead. Saves and replays can go
 in another folder of your choice ([Saves](#saves)).
 
+**Started from a launcher.** A launcher that installs the game and gives it a
+data folder of its own (the `RECOMPLAUNCHER_DATA` variable) gets all of it:
+settings, saves, replays, screenshots, logs and mods go there, with caches in
+its `cache/` folder, instead of the folders above or a `portable.ini` folder.
+Such a launcher installs updates itself, so the game only tells you when online
+play needs a newer version ([Updates](#online)). A release package says how to start the game from one in
+`recomplauncher.json`, beside the program.
+
 | In the folder | |
 |---|---|
 | `config.ini` | settings (below) |
@@ -258,6 +265,7 @@ in another folder of your choice ([Saves](#saves)).
 | `screenshots/` | F12 screenshots |
 | `gt3r.log` | this session's log, for bug reports (Settings → Disc & saves → **Show the log**); after a crash it ends with why the game closed. Your home folder shows as `~` and your user name as `<user>`; it stops at a few MB |
 | `gt3r.prev.log` | the session before this one's log (the one that crashed, once you start the game again) |
+| `vulkan_pipelines.cache` | the graphics driver's compiled shaders, so races start sooner (safe to delete; `cache/` under a launcher) |
 
 ### Your music
 
@@ -453,6 +461,12 @@ players, each on their own machine, with CPU cars up to 32 cars in all:
   - Turn the startup check off under Settings → General ("Check for updates at
     startup", or `[online] update_check = off`). **Check now** there asks on
     demand; **Download update** and **Release notes** are there too.
+  - Started from a launcher that installs updates itself (it sets
+    `RECOMPLAUNCHER=1`), the startup check still runs, but only "Update
+    required to play online" is ever shown, with an **OK** button: update from
+    the launcher. A newer release that online play doesn't need shows nothing.
+    Settings → General calls the check **Online version check** and has no
+    **Download update** or **Release notes**.
 
 How it works, and how to run your own relay: [ONLINE](docs/dev/ONLINE.md).
 
@@ -596,7 +610,7 @@ gt3tool ls      <iso> [dir]                list GT3.VOL
 gt3tool extract <iso> <prefix> <outdir>    extract files (decompressed)
 gt3tool tex     <iso> <vol-path> <outdir>  textures to PNG
 gt3tool tex-dump <iso> <outdir>            every texture, named for texture packs
-gt3tool model   <iso> <vol-path> <outdir> --gltf  a car model for Blender (glb)
+gt3tool model   <iso> <vol-path> <outdir> --gltf  a car, wheel or prize model as .glb
 gt3tool wav     <iso> <vol-path> <out.wav> music to WAV
 gt3tool bgm     <iso>                      list soundtrack
 gt3tool car     <iso> <label>              a car's catalogue specs

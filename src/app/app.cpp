@@ -21,6 +21,7 @@
 #include "platform/document_tree.h"
 #include "platform/aspect.h"
 #include "platform/ios_files.h"
+#include "platform/launcher.h"
 #include "platform/music_folder.h"
 #include "platform/recent_discs.h"
 #include "render/gpu_gles.h"
@@ -170,7 +171,8 @@ bool App::init(int argc, char** argv) {
 
     // Portable mode: a portable.ini next to the executable (on macOS, next to gt3r.app) keeps
     // all user data beside it (handy for USB sticks); otherwise use the OS location
-    // (GT3R_DATA_DIR overrides both; game::user_data_dir, shared with the saves).
+    // (GT3R_DATA_DIR, then a launcher's RECOMPLAUNCHER_DATA, override both; game::user_data_dir,
+    // shared with the saves).
     data_dir_ = game::user_data_dir();
     SDL_CreateDirectory(data_dir_.c_str());
     SDL_CreateDirectory(mods_dir().c_str());
@@ -248,7 +250,10 @@ bool App::init(int argc, char** argv) {
     if (auto v = config_.get("video", "gpu_debug")) gpu_opts.debug = *v == "1";
     // GT3R_GPU_DEBUG=1 (--env): the same, where there is no config file to edit (the web build's page).
     if (const char* v = SDL_getenv("GT3R_GPU_DEBUG")) gpu_opts.debug = std::string(v) == "1";
-    gpu_opts.pipeline_cache = data_dir_ + "vulkan_pipelines.cache";
+    // Caches under a launcher go in <data>/cache, which its save copies leave out (platform/launcher.h).
+    const std::string cache = platform::cache_dir(data_dir_);
+    if (cache != data_dir_) SDL_CreateDirectory(cache.c_str());
+    gpu_opts.pipeline_cache = cache + "vulkan_pipelines.cache";
     show_fps_ = to_lower(config_.get("video", "show_fps").value_or("off")) == "on";
     gamma_ = render::parse_gamma(config_.get("video", "gamma").value_or(""));
     // [video] render_scale = auto | 0.5..4.0 (auto: native on desktop, capped on mobile)
@@ -358,7 +363,8 @@ bool App::init(int argc, char** argv) {
     discord_status().startup(*this, !scripted || (dc && *dc == '1'));
     // The update check (README "Online"; [online] update_check): in the background, never waited for.
     // --shot and windowless runs use only the cached answer (no traffic to a live server) unless
-    // GT3R_UPDATE_CHECK=1.
+    // GT3R_UPDATE_CHECK=1. Under a launcher that installs updates (RECOMPLAUNCHER=1) it runs the same, and
+    // only an update online play needs is shown.
     const char* uc = SDL_getenv("GT3R_UPDATE_CHECK");
     updates().startup(*this, !scripted || (uc && *uc == '1'));
     reset_dynamic_scale();
@@ -1136,7 +1142,20 @@ bool SDLCALL App::on_event_filter(void* app, SDL_Event* e) {
 }
 
 void App::idle_cursor(Uint64 now) {
-    if (platform::is_mobile() || cursor_hidden_ || windowless_) return; // phones and tablets: no cursor
+    // Mouse steering, last frame driving: the cursor shows where the mouse steers and stays in the window.
+    const bool mouse_steering = driving_ && input_ && input_->any_mouse_steering();
+    driving_ = false;
+    if (platform::is_mobile() || windowless_) return; // phones and tablets: no cursor
+    if (mouse_steering != mouse_grabbed_) {
+        SDL_SetWindowMouseGrab(window_, mouse_steering);
+        mouse_grabbed_ = mouse_steering;
+    }
+    if (mouse_steering) {
+        if (cursor_hidden_) SDL_ShowCursor(), cursor_hidden_ = false;
+        mouse_used_ns_ = now;
+        return;
+    }
+    if (cursor_hidden_) return;
     if (mouse_used_ns_ == 0) mouse_used_ns_ = now;
     if (now - mouse_used_ns_ < 2'000'000'000) return; // 2 s
     SDL_HideCursor();
