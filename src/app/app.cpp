@@ -24,6 +24,7 @@
 #include "platform/launcher.h"
 #include "platform/music_folder.h"
 #include "platform/recent_discs.h"
+#include "render/gpu_gles.h"
 #include "platform/render_scale.h"
 #include "platform/mac_layer.h"
 #include "platform/windowless.h"
@@ -216,6 +217,11 @@ bool App::init(int argc, char** argv) {
     touch_ui_ = platform::is_mobile() || phone_sim_;
     // Windowless: never shown, never focused, never fullscreen (the picture is the same size as a window's).
     if (windowless_) win_flags = (win_flags & ~SDL_WINDOW_FULLSCREEN) | SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE;
+#if defined(SDL_PLATFORM_EMSCRIPTEN) && GT3R_GLES
+    // Web: an OpenGL window from the start. Otherwise SDL remakes the window when the GLES renderer
+    // is created, and a remade window on a page's one canvas comes back 1x1 (nothing to see).
+    win_flags |= gt3r_gl_window_flags();
+#endif
     window_ = SDL_CreateWindow("GT3 Revisited", phone_sim_ ? 1170 : 1280, phone_sim_ ? 540 : 720, win_flags);
     if (!window_) {
         LOG_ERROR("Window creation failed: %s", SDL_GetError());
@@ -243,6 +249,8 @@ bool App::init(int argc, char** argv) {
     if (auto v = config_.get("video", "vsync")) gpu_opts.vsync = *v != "0";
     if (windowless_) gpu_opts.vsync = false; // nothing presented: --pace paces the frames
     if (auto v = config_.get("video", "gpu_debug")) gpu_opts.debug = *v == "1";
+    // GT3R_GPU_DEBUG=1 (--env): the same, where there is no config file to edit (the web build's page).
+    if (const char* v = SDL_getenv("GT3R_GPU_DEBUG")) gpu_opts.debug = std::string(v) == "1";
     // Caches under a launcher go in <data>/cache, which its save copies leave out (platform/launcher.h).
     const std::string cache = platform::cache_dir(data_dir_);
     if (cache != data_dir_) SDL_CreateDirectory(cache.c_str());
